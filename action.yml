@@ -42,44 +42,59 @@ inputs:
 runs:
   using: "composite"
   steps:
-    - name: Set up Go
-      uses: actions/setup-go@v5
-      with:
-        go-version: "1.22"
-        check-latest: true
-        cache: false
-
-    - id: get_gobin
-      name: Get GOBIN
-      run: |
-        gobin=$(go env GOBIN)
-        if [ -z "$gobin" ]; then
-          gobin=$(go env GOPATH)/bin
-        fi
-        echo "path=$gobin" >> $GITHUB_OUTPUT
-      shell: bash
-
     - id: get_yamlfmt_version
       name: Get yamlfmt version
+      env:
+        GH_TOKEN: ${{ github.token }}
       run: |
         if [ "${{ inputs.version }}" = "latest" ]; then
-          version=$(go list -m -versions -json github.com/google/yamlfmt | jq -r '.Versions[-1]')
+          version=$(gh release view --repo google/yamlfmt --json tagName --jq '.tagName')
         else
           version="${{ inputs.version }}"
         fi
         echo "version=$version" >> $GITHUB_OUTPUT
       shell: bash
 
-    - id: cache_gobin
-      name: Cache GOBIN
-      uses: actions/cache@v5
-      with:
-        path: ${{ steps.get_gobin.outputs.path }}
-        key: yamlfmt-${{ runner.os }}-${{ runner.arch }}-${{ steps.get_yamlfmt_version.outputs.version }}
-
     - name: Install yamlfmt
-      if: steps.cache_gobin.outputs.cache-hit != 'true'
-      run: go install github.com/google/yamlfmt/cmd/yamlfmt@${{ steps.get_yamlfmt_version.outputs.version }}
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        set -euo pipefail
+
+        case "${{ runner.os }}" in
+          Linux) os="Linux" ;;
+          macOS) os="Darwin" ;;
+          Windows) os="Windows" ;;
+          *) echo "Unsupported OS: ${{ runner.os }}" >&2; exit 1 ;;
+        esac
+
+        case "${{ runner.arch }}" in
+          X64) arch="x86_64" ;;
+          ARM64) arch="arm64" ;;
+          X86) arch="i386" ;;
+          *) echo "Unsupported architecture: ${{ runner.arch }}" >&2; exit 1 ;;
+        esac
+
+        version="${{ steps.get_yamlfmt_version.outputs.version }}"
+        asset_version="${version#v}"
+        asset="yamlfmt_${asset_version}_${os}_${arch}.tar.gz"
+        tmp_dir="${RUNNER_TEMP}/yamlfmt-download"
+        install_dir="${RUNNER_TEMP}/yamlfmt-bin"
+
+        rm -rf "$tmp_dir" "$install_dir"
+        mkdir -p "$tmp_dir" "$install_dir"
+
+        gh release download "$version" \
+          --repo google/yamlfmt \
+          --pattern "$asset" \
+          --dir "$tmp_dir"
+
+        tar -xzf "$tmp_dir/$asset" -C "$install_dir"
+        chmod +x "$install_dir"/yamlfmt*
+      shell: bash
+
+    - name: Add yamlfmt to PATH
+      run: echo "${RUNNER_TEMP}/yamlfmt-bin" >> "$GITHUB_PATH"
       shell: bash
 
     - id: build_command

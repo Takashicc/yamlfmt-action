@@ -1,0 +1,35 @@
+name: Test
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    types: [opened, synchronize, reopened]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Prepare test fixture
+        run: |
+          mkdir -p "$RUNNER_TEMP/yamlfmt-action-test"
+          cat > "$RUNNER_TEMP/yamlfmt-action-test/formatted.yml" <<'YAML'
+          name: fixture
+          enabled: true
+          items:
+            - alpha
+            - beta
+          YAML
+        shell: bash
+
+      - name: Run local action
+        uses: ./
+        with:
+          path: ${{ runner.temp }}/yamlfmt-action-test

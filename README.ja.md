@@ -89,6 +89,9 @@ jobs:
 - `extensions`: フォーマットするファイルの拡張子のリスト
 - `formatter`: 使用するフォーマッタを設定
 
+> [!NOTE]
+> このアクションは GitHub CLI を使って [`google/yamlfmt` の Release](https://github.com/google/yamlfmt/releases) から `yamlfmt` をダウンロードします。self-hosted runner では `gh` と `tar` が利用できるようにしてください。
+
 ### パラメータの使用例
 
 ```yaml
