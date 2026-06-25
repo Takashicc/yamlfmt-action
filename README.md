@@ -89,6 +89,9 @@ The action supports the following input parameters:
 - `extensions`: List of file extensions to format
 - `formatter`: Set the formatter to use
 
+> [!NOTE]
+> The action downloads `yamlfmt` from the [`google/yamlfmt` releases](https://github.com/google/yamlfmt/releases) using GitHub CLI. For self-hosted runners, make sure `gh` and `tar` are available.
+
 ### Example of Using Parameters
 
 ```yaml
